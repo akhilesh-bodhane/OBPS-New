@@ -50,7 +50,8 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c" %>
 <%@ taglib uri="/WEB-INF/taglib/cdn.tld" prefix="cdn" %>
 <header class="ob-topbar ob-portal-bar" role="banner">
-    <a class="ob-brand" href="javascript:void(0);" aria-label="Citizen Portal">
+    <button type="button" class="ob-iconbtn ob-back" onclick="if (window.OBPS) { OBPS.goBack(); } else { history.back(); }" title="Back" aria-label="Back"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
+    <a class="ob-brand" href="javascript:void(0);" onclick="if (window.OBPS) { location.href = OBPS.homeUrl(); }" title="Home" aria-label="Citizen Portal">
         <img src="<c:url value='/resources/global/images/logo.png' context='/egi'/>" alt="Chandigarh Administration">
         <span class="ob-brand-text">
             <span class="ob-brand-name">Citizen Portal</span>

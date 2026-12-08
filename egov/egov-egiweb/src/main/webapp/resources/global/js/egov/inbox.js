@@ -49,7 +49,11 @@
 jQuery(document).ready(function($){
 	
 	$(window).on('unload', function(){
-		parent.window.opener.inboxloadmethod();
+		// pages now open in the same window: only refresh an opener when there really is one
+		try {
+			var op = parent.window.opener;
+			if (op && !op.closed && typeof op.inboxloadmethod === "function") { op.inboxloadmethod(); }
+		} catch (e) { /* opener gone or cross-origin */ }
 	});
 	
 });

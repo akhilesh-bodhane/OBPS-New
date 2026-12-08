@@ -819,3 +819,11 @@ body .table > tbody > tr > td, body .table > tbody > tr > th, body table.dataTab
   body table.dataTable tbody td.dataTables_empty::before { content: none; }
   body table.dataTable tbody td[style*="display: none"], body table.dataTable tbody td.dtr-hidden { display: none; }
 }
+
+/* ---- single-window navigation: Back button + home links in the top bar ---- */
+.ob-topbar .ob-back { flex: 0 0 auto; width: 36px; height: 36px; margin-right: -4px; border: 1px solid var(--ob-border); border-radius: 50%; }
+.ob-topbar .ob-back .fa { font-size: 15px; }
+.ob-topbar .ob-back:hover { border-color: var(--ob-primary); }
+.ob-topbar .ob-brand { cursor: pointer; }
+.ob-topbar .ob-crumbs li a { color: var(--ob-muted); text-decoration: none; }
+.ob-topbar .ob-crumbs li a:hover { color: var(--ob-primary); text-decoration: underline; text-underline-offset: 2px; }

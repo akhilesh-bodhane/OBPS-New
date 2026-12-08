@@ -11,6 +11,9 @@
         return isNaN(n) ? 0 : n;
     }
 
+    /* ---- this page is the "home" that Back / Close return to (single-window navigation in obps-ui.js) ---- */
+    if (window.OBPS && window.OBPS.setHome) { window.OBPS.setHome(window.location.pathname + window.location.search); }
+
     /* ---- avatar initials from the logged-in user's name ---- */
     $('[data-ob-initials]').each(function () {
         var name = $(this).attr('data-ob-initials');

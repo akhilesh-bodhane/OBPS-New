@@ -51,7 +51,8 @@
 <%@ taglib uri="http://tiles.apache.org/tags-tiles" prefix="tiles" %>
 <%@ taglib uri="http://www.springframework.org/tags" prefix="spring" %>
 <header class="ob-topbar" role="banner">
-    <a class="ob-brand" href="javascript:void(0);" aria-label="Online Building Plan Approval System">
+    <button type="button" class="ob-iconbtn ob-back" onclick="if (window.OBPS) { OBPS.goBack(); } else { history.back(); }" title="Back" aria-label="Back"><i class="fa fa-arrow-left" aria-hidden="true"></i></button>
+    <a class="ob-brand" href="javascript:void(0);" onclick="if (window.OBPS) { location.href = OBPS.homeUrl(); }" title="Home" aria-label="Online Building Plan Approval System">
         <img src="<c:url value='/resources/global/images/logo.png' context='/egi'/>" alt="Chandigarh Administration">
         <span class="ob-brand-text">
             <span class="ob-brand-name">OBPAS</span>
@@ -62,7 +63,7 @@
         <tiles:getAsString name="page-title"/>
     </c:set>
     <ol class="ob-crumbs" aria-label="Breadcrumb">
-        <li>OBPAS</li>
+        <li><a href="javascript:void(0);" onclick="if (window.OBPS) { location.href = OBPS.homeUrl(); }">OBPAS</a></li>
         <li aria-current="page"><spring:message code="${titleKey}"/></li>
     </ol>
     <div class="ob-actions">

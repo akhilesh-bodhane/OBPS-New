@@ -1065,7 +1065,7 @@
 <script>
     jQuery(document).ready(function ($) {
         window.onunload = function () {
-            window.opener.location.reload();
+            if (window.opener && !window.opener.closed) { window.opener.location.reload(); }
         };
     });
-</script>
+</script>

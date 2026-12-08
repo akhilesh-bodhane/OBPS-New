@@ -9,6 +9,9 @@
 
     var esc = (window.OBPS && window.OBPS.escapeHtml) || function (s) { return String(s == null ? '' : s); };
 
+    /* ---------- this page is the "home" that Back / Close return to (single-window navigation in obps-ui.js) ---------- */
+    if (window.OBPS && window.OBPS.setHome) { window.OBPS.setHome(window.location.pathname + window.location.search); }
+
     /* ---------- header: date, initials ---------- */
     try {
         $('#obToday').text(new Date().toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}));

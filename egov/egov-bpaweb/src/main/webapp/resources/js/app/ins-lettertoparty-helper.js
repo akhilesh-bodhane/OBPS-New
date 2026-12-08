@@ -43,7 +43,7 @@ jQuery(document).ready(function($) {
 	// to refresh inbox item after forwarding
 	$(window).on('unload', function(){
         if (typeof inboxloadmethod === 'function')
-			parent.window.opener.inboxloadmethod();
+			if (parent.window.opener && !parent.window.opener.closed && typeof parent.window.opener.inboxloadmethod === "function") { parent.window.opener.inboxloadmethod(); }
 	});
 	
 	$("#buttonCreateSubmit").click(function(e){ 

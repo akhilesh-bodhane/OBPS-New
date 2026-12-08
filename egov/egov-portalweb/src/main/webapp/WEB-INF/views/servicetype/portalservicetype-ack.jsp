@@ -50,8 +50,12 @@
 <%@ taglib uri="jakarta.tags.core" prefix="c"%>
 <script>
 	function submitForm(obj) {
-		window.opener.location = '/portal/portalservicetype/search';
-		window.close();
+		if (window.opener && !window.opener.closed) {
+			window.opener.location = '/portal/portalservicetype/search';
+			window.close();
+		} else {
+			window.location.href = '/portal/portalservicetype/search';   // page opened in the same window
+		}
 	}
 </script>
 <div class="page-container" id="page-container">

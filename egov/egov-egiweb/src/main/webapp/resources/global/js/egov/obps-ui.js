@@ -52,6 +52,93 @@
     window.addEventListener('beforeprint', function () { printed = document.documentElement.getAttribute('data-theme'); document.documentElement.setAttribute('data-theme', 'light'); });
     window.addEventListener('afterprint', function () { if (printed) { document.documentElement.setAttribute('data-theme', printed); } });
 
+    /* ---------- single-window navigation ----------
+     * Screens used to open in sized popup windows (window.open from menus, worklists, search results, buttons).
+     * Here every such call navigates the current window instead, with a per-tab return stack so Close / Back
+     * buttons bring the user to where they came from. Exceptions that keep a separate window:
+     *   - files, PDFs, notices, certificates, reports, prints  -> new browser tab
+     *   - empty / about:blank / javascript: URLs (calendar and document.write pickers), external sites, explicit '_blank'
+     *   - value pickers that call OBPS.popup(...) on purpose (they hand a value back to their opener)
+     */
+    var NAV_KEY = 'obps-nav', HOME_KEY = 'obps-home';
+    var nativeOpen = window.open, nativeClose = window.close;
+    var FILE_RE = /downloadfile|download|filestoreid|\.pdf\b|pdf[?&\/]|exportpdf|exportxls|\.xls|print|generate|notice|certificate|convertedpdf|comparison-report|reportviewer/i;
+
+    // Finance lookups (common-searchEntites / searchAccountCodes / searchARFNumbers) and the document-manager popup
+    var PICKER_RE = /common[!\-]search|searchentit|searchaccountcodes|searcharfnumbers|docmgmt\/basicdocumentmanager/i;
+    var PICKER_NAMES = ['EntitySearch', 'docupload'];
+
+    function ss(fn) { try { return fn(window.sessionStorage); } catch (e) { return null; } }
+    function readStack() { var v = ss(function (s) { return s.getItem(NAV_KEY); }); try { return v ? JSON.parse(v) : []; } catch (e) { return []; } }
+    function writeStack(a) { ss(function (s) { s.setItem(NAV_KEY, JSON.stringify(a.slice(-30))); }); }
+    function resolve(url) { try { return new URL(url, window.location.href); } catch (e) { return null; } }
+
+    OBPS.popup = function () { return nativeOpen.apply(window, arguments); };   // explicit real popup
+    OBPS.homeUrl = function () { return ss(function (s) { return s.getItem(HOME_KEY); }) || '/egi/home'; };
+    OBPS.setHome = function (url) {                                            // called by the home pages
+        ss(function (s) { s.setItem(HOME_KEY, url); s.removeItem(NAV_KEY); });
+    };
+    OBPS.isFileUrl = function (url) { return FILE_RE.test(String(url || '')); };
+    OBPS.navigate = function (url) {
+        var u = resolve(url);
+        if (!u) { return; }
+        var here = window.location.href;
+        if (u.href !== here) {
+            var st = readStack();
+            if (st[st.length - 1] !== here) { st.push(here); }
+            writeStack(st);
+        }
+        window.location.href = u.href;
+    };
+    OBPS.goBack = function () {
+        var st = readStack(), here = window.location.href, prev;
+        while (st.length && (prev = st.pop()) === here) { prev = null; }
+        writeStack(st);
+        if (prev) { window.location.href = prev; return; }
+        if (window.history.length > 1 && document.referrer && document.referrer.indexOf(window.location.origin) === 0) { window.history.back(); return; }
+        window.location.href = OBPS.homeUrl();
+    };
+
+    function stubWindow() {
+        return {closed: false, focus: function () {}, blur: function () {}, close: function () {}, opener: null,
+            location: {href: ''}, document: null};
+    }
+
+    window.open = function (url, name, features) {
+        var raw = url == null ? '' : String(url).trim();
+        if (!raw || raw === 'about:blank' || /^javascript:/i.test(raw)) { return nativeOpen.apply(window, arguments); }
+        var u = resolve(raw);
+        if (!u || u.origin !== window.location.origin) { return nativeOpen.apply(window, arguments); }
+        // value pickers hand their result back through window.opener: they must stay real popups
+        if (PICKER_RE.test(u.pathname + u.search) || PICKER_NAMES.indexOf(String(name || '')) > -1) { return nativeOpen.apply(window, arguments); }
+        if (name === '_blank' || OBPS.isFileUrl(u.pathname + u.search)) { return nativeOpen.call(window, u.href, '_blank'); }
+        if (name === '_self' || name === '_top' || name === '_parent') { window.location.href = u.href; return window; }
+        OBPS.navigate(u.href);
+        return stubWindow();
+    };
+
+    window.close = function () {
+        var isPopup = false;
+        try { isPopup = !!(window.opener && !window.opener.closed); } catch (e) { isPopup = true; }   // cross-origin opener
+        if (isPopup) { return nativeClose.call(window); }
+        OBPS.goBack();
+    };
+
+    // links that target a named popup window (e.g. target="popup") open in this window instead
+    document.addEventListener('click', function (e) {
+        if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+        var a = e.target && e.target.closest ? e.target.closest('a[target]') : null;
+        if (!a) { return; }
+        var t = (a.getAttribute('target') || '').toLowerCase();
+        if (!t || t === '_self' || t === '_top' || t === '_parent' || t === '_blank') { return; }
+        var href = a.getAttribute('href') || '';
+        if (!href || href.charAt(0) === '#' || /^javascript:/i.test(href)) { return; }
+        var u = resolve(href);
+        if (!u || u.origin !== window.location.origin) { return; }
+        e.preventDefault();
+        if (OBPS.isFileUrl(u.pathname + u.search)) { nativeOpen.call(window, u.href, '_blank'); } else { OBPS.navigate(u.href); }
+    }, false);
+
     OBPS.escapeHtml = function (s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
             return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];

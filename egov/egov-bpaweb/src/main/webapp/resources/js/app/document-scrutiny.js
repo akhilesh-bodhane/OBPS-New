@@ -48,7 +48,7 @@
 $(document).ready(function () {
 
     window.onunload = function () {
-        window.opener.opener.location.reload();
+        if (window.opener && window.opener.opener && !window.opener.opener.closed) { window.opener.opener.location.reload(); }
     };
     if ($('#authorizedToSubmitPlan').val() && $('#authorizedToSubmitPlan').val() === 'true') {
         bootbox.alert($('#requiredSignedDocuments').val());
@@ -240,4 +240,4 @@ function validateDocScrutinyForm(validator) {
         return false;
     }
     
-}
+}

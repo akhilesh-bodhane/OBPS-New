@@ -233,7 +233,7 @@
 									Print Demand Notice </a>&nbsp;</td>
 						</c:if>
 						<td><c:if
-								test="${ occupancyCertificate.status.code ne 'Approved' || !isFeeCollected || !isFinalOCGenerated}">
+								test="${occupancyCertificate.status.code ne 'Accepted as Scrutinized' && occupancyCertificate.status.code ne 'Order Issued to Applicant' && (occupancyCertificate.status.code ne 'Approved' || !isFeeCollected || !isFinalOCGenerated)}">
 								<form:button type="button" id="buttonCancel"
 									class="btn btn-danger" value="Cancel Application">
 									<spring:message code='lbl.btn.cancel.application' />

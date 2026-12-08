@@ -315,7 +315,7 @@
 							</a>&nbsp;</td>
 						</c:if>
 						<td><c:if
-								test="${(bpaApplication.status.code ne 'Cancelled' || bpaApplication.status.code ne 'Rejected') && !isFeeCollected}">
+								test="${bpaApplication.status.code ne 'Cancelled' && bpaApplication.status.code ne 'Rejected' && bpaApplication.status.code ne 'Accepted as Scrutinized' && bpaApplication.status.code ne 'Order Issued to Applicant' && !isFeeCollected}">
 								<form:button type="button" id="buttonCancel"
 									class="btn btn-danger" value="Cancel Application">
 									<spring:message code='lbl.btn.cancel.application' />

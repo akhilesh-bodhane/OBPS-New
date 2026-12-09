@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [master, jakarta]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: egov
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # The db.* properties are only filtered into flyway.properties; no database is needed.
+      - name: Build and test
+        env:
+          NEXUS_USER: ${{ secrets.NEXUS_USER }}
+          NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+        run: >
+          mvn -B clean verify -s settings.xml
+          -Dnexus.user="$NEXUS_USER" -Dnexus.password="$NEXUS_PASSWORD"
+          -Ddb.user=postgres -Ddb.password=postgres
+          -Ddb.driver=org.postgresql.Driver
+          -Ddb.url=jdbc:postgresql://localhost:5432/obps
+
+      - name: Upload EAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obps-ear
+          path: egov/egov-ear/target/*.ear
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: egov/**/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: ignore

@@ -52,10 +52,15 @@ import org.egov.infra.config.core.ApplicationThreadLocals;
 import org.egov.infra.config.core.EnvironmentSettings;
 import org.egov.infra.notification.service.NotificationService;
 import org.egov.infra.persistence.entity.enums.UserType;
+import org.egov.infra.security.token.entity.Token;
+import org.egov.infra.security.token.service.OtpThrottleService;
 import org.egov.infra.security.token.service.TokenService;
+import org.egov.infra.utils.MaskUtils;
 import org.egov.infra.utils.ApplicationConstant;
 import org.egov.portal.entity.Citizen;
 import org.egov.portal.repository.CitizenRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSource;
@@ -78,6 +83,7 @@ import static org.egov.infra.utils.ApplicationConstant.CITY_LOGIN_URL;
 @Service
 @Transactional(readOnly = true)
 public class CitizenService {
+    private static final Logger LOGGER = LoggerFactory.getLogger(CitizenService.class);
 
     private static final String CITIZEN_REG_SERVICE = "Citizen Registration";
 
@@ -102,6 +108,9 @@ public class CitizenService {
 
     @Autowired
     private TokenService tokenService;
+
+    @Autowired
+    private OtpThrottleService otpThrottleService;
 
     @Transactional
     public void create(Citizen citizen) {
@@ -142,27 +151,62 @@ public class CitizenService {
 
     @Transactional
     public boolean isValidOTP(String otp, String mobileNumber) {
-        return tokenService.redeemToken(otp, mobileNumber, CITIZEN_REG_SERVICE);
-    }
-    @Transactional
-    public boolean sendOTPMessage(String mobileNumber) {
-        String otp = randomNumeric(5);
-        String templateId = null;
-        tokenService.generate(otp, mobileNumber, CITIZEN_REG_SERVICE);
-        notificationService.sendSMS(mobileNumber, getMessage("citizen.reg.otp.sms", otp), HIGH,templateId);
-        return TRUE;
+        final String key = throttleKey(mobileNumber);
+        if (otp == null || otpThrottleService.isLocked(key))
+            return false;
+        final boolean valid = tokenService.redeemToken(otp, mobileNumber, CITIZEN_REG_SERVICE);
+        if (valid)
+            otpThrottleService.reset(key);
+        else if (otpThrottleService.recordFailure(key)) {
+            // too many wrong guesses: whatever OTP is outstanding for this number is no longer usable
+            tokenService.deleteAll(mobileNumber, CITIZEN_REG_SERVICE);
+            LOGGER.warn("Too many wrong OTP attempts for mobile {}; OTP verification locked", MaskUtils.maskMobile(mobileNumber));
+        }
+        return valid;
     }
 
     @Transactional
-    public boolean sendOTPMessage(String mobileNumber,String emailId) {
-        String otp = randomNumeric(5);
-        String templateId = null;
-        tokenService.generate(otp, mobileNumber, CITIZEN_REG_SERVICE);
-        notificationService.sendSMS(mobileNumber, getMessage("citizen.reg.otp.sms", otp), HIGH, templateId);
-        if(emailId != null) {
-            notificationService.sendEmail(emailId, getMessage("citizen.reg.otp.email.sub"), getMessage("citizen.reg.otp.email.body",otp));
+    public boolean sendOTPMessage(String mobileNumber) {
+        return sendOTPMessage(mobileNumber, null);
+    }
+
+    /**
+     * Returns false (and leaves no usable OTP behind) when the request is throttled, SMS is disabled or the SMS
+     * could not be handed to the provider, so that the caller never reports an OTP as sent when it was not.
+     */
+    @Transactional
+    public boolean sendOTPMessage(String mobileNumber, String emailId) {
+        if (environmentSettings.fixedOtpActive()) {
+            issueFixedOtp(mobileNumber);
+            return TRUE;
         }
+        final String key = throttleKey(mobileNumber);
+        if (otpThrottleService.isLocked(key) || !otpThrottleService.tryAcquireSend(key)) {
+            LOGGER.warn("OTP request throttled for mobile {}", MaskUtils.maskMobile(mobileNumber));
+            return false;
+        }
+        final String otp = randomNumeric(6);
+        final Token token = tokenService.generate(otp, mobileNumber, CITIZEN_REG_SERVICE);
+        if (!notificationService.sendSMSNow(mobileNumber, getMessage("citizen.reg.otp.sms", otp), HIGH, null)) {
+            tokenService.deleteToken(token);
+            otpThrottleService.releaseSend(key);
+            LOGGER.error("OTP SMS could not be sent to mobile {}", MaskUtils.maskMobile(mobileNumber));
+            return false;
+        }
+        if (emailId != null)
+            notificationService.sendEmail(emailId, getMessage("citizen.reg.otp.email.sub"),
+                    getMessage("citizen.reg.otp.email.body", otp));
         return TRUE;
+    }
+
+    private String throttleKey(String mobileNumber) {
+        return CITIZEN_REG_SERVICE + ":" + mobileNumber;
+    }
+
+    // DEV only (see EnvironmentSettings.fixedOtpActive): same token store, expiry and verification; no SMS/email.
+    private void issueFixedOtp(String mobileNumber) {
+        tokenService.generate(environmentSettings.fixedOtpValue(), mobileNumber, CITIZEN_REG_SERVICE);
+        LOGGER.warn("Fixed DEV OTP issued; SMS not sent");
     }
 
     private String getMessage(String msgKey, Object... arg) {

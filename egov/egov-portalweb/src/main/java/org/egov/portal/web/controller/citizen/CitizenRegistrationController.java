@@ -51,6 +51,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.egov.infra.validation.ValidatorUtils;
 import org.egov.portal.entity.Citizen;
 import org.egov.portal.service.CitizenService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
@@ -69,6 +71,8 @@ import static org.springframework.web.bind.annotation.RequestMethod.POST;
 @Controller
 @RequestMapping(value = "/citizen/signup")
 public class CitizenRegistrationController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(CitizenRegistrationController.class);
 
     private final CitizenService citizenService;
 
@@ -95,8 +99,14 @@ public class CitizenRegistrationController {
             errors.rejectValue("password", "error.pwd.mismatch");
         if (!citizenService.isValidOTP(citizen.getActivationCode(), citizen.getMobileNumber()))
             errors.rejectValue("activationCode", "error.otp.verification.failed");
-        if (errors.hasErrors())
+        if (errors.hasErrors()) {
+            // field names and codes only, never the submitted values
+            errors.getAllErrors().forEach(e -> LOGGER.warn("Citizen signup rejected: object={} field={} code={}",
+                    e.getObjectName(), e instanceof org.springframework.validation.FieldError
+                            ? ((org.springframework.validation.FieldError) e).getField() : "-",
+                    e.getCode()));
             return "signup";
+        }
         citizenService.create(citizen);
         redirectAttrib.addFlashAttribute("message", "msg.reg.success");
         return "redirect:signup";

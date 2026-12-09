@@ -301,6 +301,11 @@ public abstract class OccupancyCertificateWorkflowCustomImpl implements Occupanc
                     null);
         	pos= bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
         			bpaUtils.getBoundaryForWorkflow(oc.getParent().getSiteDetail().get(0)).getId());
+            } else if ("Revert to JE".equalsIgnoreCase(wfBean.getWorkFlowAction())) {
+                wfMatrix = bpaApplicationWorkflowService.getWfMatrix(oc.getStateType(), null, wfBean.getAmountRule(),
+                        wfBean.getAdditionalRule(), "Revert to JE", null);
+                pos = bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
+                        bpaUtils.getBoundaryForWorkflow(oc.getParent().getSiteDetail().get(0)).getId());
             } else if ("Revert to AEO".equalsIgnoreCase(wfBean.getWorkFlowAction())) {
            	 wfMatrix = bpaApplicationWorkflowService.getWfMatrix(oc.getStateType(), null, wfBean.getAmountRule(),
         			 wfBean.getAdditionalRule(), "Revert to AEO",

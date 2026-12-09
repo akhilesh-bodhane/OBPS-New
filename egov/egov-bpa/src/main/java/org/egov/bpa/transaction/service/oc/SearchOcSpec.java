@@ -39,6 +39,7 @@
  */
 package org.egov.bpa.transaction.service.oc;
 
+import org.apache.commons.lang.StringUtils;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_APPROVED;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_REGISTERED;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_SUBMITTED;
@@ -51,12 +52,14 @@ import org.egov.bpa.transaction.entity.dto.SearchBpaApplicationForm;
 import org.egov.bpa.transaction.entity.dto.SearchPendingItemsForm;
 import org.egov.bpa.transaction.entity.oc.OCSlot;
 import org.egov.bpa.transaction.entity.oc.OccupancyCertificate;
+import org.egov.bpa.transaction.repository.specs.SpecMatchUtil;
 import org.egov.demand.model.EgDemand;
 import org.egov.infra.admin.master.entity.Boundary;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Join;
 import java.util.ArrayList;
 import java.util.List;
@@ -115,7 +118,7 @@ public class SearchOcSpec {
     public static Specification<OccupancyCertificate> searchPendingOCTasks(SearchPendingItemsForm requestForm) {
     	return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForOCSearch(requestForm, root, builder, predicates);
+            commonSpecForOCSearch(requestForm, query, root, builder, predicates);
             Join<OccupancyCertificate, BpaApplication> bpaApplication = root.join("parent");
             
             //to differential Urban and Rural applications
@@ -138,7 +141,7 @@ public class SearchOcSpec {
     public static Specification<OccupancyCertificate> searchPendingOCTasksRural(SearchPendingItemsForm requestForm) {
     	return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForOCSearch(requestForm, root, builder, predicates);
+            commonSpecForOCSearch(requestForm, query, root, builder, predicates);
             Join<OccupancyCertificate, BpaApplication> bpaApplication = root.join("parent");
             
             //to differential Urban and Rural applications
@@ -160,7 +163,7 @@ public class SearchOcSpec {
     public static Specification<OccupancyCertificate> searchOCTasksForUrban(SearchPendingItemsForm requestForm) {
     	return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForOCSearch(requestForm, root, builder, predicates);
+            commonSpecForOCSearch(requestForm, query, root, builder, predicates);
             Join<OccupancyCertificate, BpaApplication> bpaApplication = root.join("parent");
             
             //to differential Urban and Rural applications
@@ -180,7 +183,7 @@ public class SearchOcSpec {
     public static Specification<OccupancyCertificate> searchOCTasksForRural(SearchPendingItemsForm requestForm) {
     	return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForOCSearch(requestForm, root, builder, predicates);
+            commonSpecForOCSearch(requestForm, query, root, builder, predicates);
             Join<OccupancyCertificate, BpaApplication> bpaApplication = root.join("parent");
             //to differential Urban and Rural applications
             if (requestForm.getApplicationTypeId() != null)
@@ -196,7 +199,7 @@ public class SearchOcSpec {
         };
 	}
     
-    private static void commonSpecForOCSearch(SearchPendingItemsForm requestForm, Root<OccupancyCertificate> root,
+    private static void commonSpecForOCSearch(SearchPendingItemsForm requestForm, CriteriaQuery<?> query, Root<OccupancyCertificate> root,
 			CriteriaBuilder builder, List<Predicate> predicates) {
         Join<OccupancyCertificate, BpaApplication> bpaApplication = root.join("parent");
 //      Join<BpaApplication, SiteDetail> siteDetailJoin = bpaApplication.join("siteDetail");
@@ -227,7 +230,12 @@ public class SearchOcSpec {
       
       if (requestForm.getSector() != null)
           predicates.add(builder.equal(bpaApplication.get("sector"), requestForm.getSector()));
-      // the task lists never show an OC without a workflow state; excluding it here keeps the total count honest
+      if (requestForm.getFileNumber() != null)
+          predicates.add(SpecMatchUtil.contains(builder, bpaApplication.get("fileNumber"), requestForm.getFileNumber()));
+      if (StringUtils.isNotBlank(requestForm.getCurrentOwner()))
+            predicates.add(SpecMatchUtil.currentOwnerContains(builder, query, root.get("state"),
+                    requestForm.getCurrentOwner()));
+        // the task lists never show an OC without a workflow state; excluding it here keeps the total count honest
       predicates.add(builder.isNotNull(root.get("state")));
 
 	}

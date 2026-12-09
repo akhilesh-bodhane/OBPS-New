@@ -607,6 +607,16 @@ public class BpaUtils {
 			if (!assignment.isEmpty())
 				break;
 		}
+		// No employee mapped to this sector/zone/city: fall back to any active
+		// employee holding the designation so the application is not blocked.
+		if (assignment.isEmpty()) {
+			for (final String desg : designationarr) {
+				assignment = assignmentService
+						.getAllActiveAssignments(designationService.getDesignationByName(desg).getId());
+				if (!assignment.isEmpty())
+					break;
+			}
+		}
 		return assignment;
 	}
 

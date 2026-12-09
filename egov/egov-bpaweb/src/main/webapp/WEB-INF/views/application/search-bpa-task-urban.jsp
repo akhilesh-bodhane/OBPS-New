@@ -144,6 +144,11 @@
 	                        </form:select>
 	                    </div>
 	                   
+	                    <label class="col-sm-2 control-label text-right"><spring:message code="lbl.current.owner"/></label>
+	                    <div class="col-sm-3 add-margin">
+	                        <form:input class="form-control patternvalidation" maxlength="50" id="currentOwner" path="currentOwner"/>
+	                        <form:errors path="currentOwner" cssClass="add-margin error-msg"/>
+	                    </div>
 	                </div>
 	                <div class="form-group">
 	                    <label class="col-sm-3 control-label text-right"><spring:message

@@ -67,7 +67,9 @@ import org.apache.commons.io.IOUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.HttpClient;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
+import org.egov.infra.utils.MaskUtils;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.conn.scheme.Scheme;
 import org.apache.http.conn.ssl.SSLSocketFactory;
@@ -107,6 +109,9 @@ public class SMSService {
 
 	@Value("${sms.provider.url}")
 	private String smsProviderURL;
+
+	@Value("${sms.http.timeout.ms:10000}")
+	private int httpTimeoutMs;
 
 	@Value("${sms.sender.req.param.name}")
 	private String senderReqParamName;
@@ -151,9 +156,7 @@ public class SMSService {
     public boolean sendSMS(String mobileNumber, String message, NotificationPriority priority,String templateId) {
         if ("kafka".equalsIgnoreCase(smsProviderType))
             return egovNotificationSmsProducer.send(mobileNumber, message, templateId);
-    	LOGGER.info("Template ID :::"+templateId);
-    	LOGGER.info("original pattern  ::: Dear {#var#} Members, {#var#} {#var#} Meeting scheduled on {#var#} at {#var#} at {#var#}. Agenda sent to your mail. Chandigarh Smart City Ltd.");
-    	LOGGER.info("creted poattern  :::"+message);
+    	LOGGER.info("Sending SMS to mobile {} with template id {}", MaskUtils.maskMobile(mobileNumber), templateId);
     	SSLSocketFactory sf=null;
 		SSLContext context=null;
         try {
@@ -161,7 +164,10 @@ public class SMSService {
 			context.init(null, null, null);
 			sf=new SSLSocketFactory(context, SSLSocketFactory.STRICT_HOSTNAME_VERIFIER);
 			Scheme scheme=new Scheme("https",443,sf);
-            HttpClient client = HttpClientBuilder.create().build();
+            // OTP SMS is sent in the request thread, so the gateway call must never hang indefinitely
+            final RequestConfig requestConfig = RequestConfig.custom().setConnectTimeout(httpTimeoutMs)
+                    .setConnectionRequestTimeout(httpTimeoutMs).setSocketTimeout(httpTimeoutMs).build();
+            HttpClient client = HttpClientBuilder.create().setDefaultRequestConfig(requestConfig).build();
             HttpPost post = new HttpPost(smsProviderURL);
             List<NameValuePair> urlParameters = new ArrayList<>();
             String genratedhashKey = hashGenerator(senderUserName, sender, message, secureKey);
@@ -178,10 +184,10 @@ public class SMSService {
             HttpResponse response = client.execute(post);
             String responseCode = IOUtils.toString(response.getEntity().getContent(), encoding());
             if (LOGGER.isInfoEnabled())
-                LOGGER.info("SMS :- Mobile Number : {} Response : {}", mobileNumber, responseCode);
+                LOGGER.info("SMS :- Mobile Number : {} Response : {}", MaskUtils.maskMobile(mobileNumber), responseCode);
             return smsErrorCodes.parallelStream().noneMatch(responseCode::startsWith);
         } catch (UnsupportedOperationException | IOException e) {
-            LOGGER.error("Error occurred while sending SMS [{}]", mobileNumber, e);
+            LOGGER.error("Error occurred while sending SMS [{}]", MaskUtils.maskMobile(mobileNumber), e);
         } catch (NoSuchAlgorithmException e) {
 			// TODO Auto-generated catch block
 			e.printStackTrace();

@@ -84,6 +84,7 @@ public class SearchPendingItemsForm extends DataTableSearchRequest {
         setEllapseTime(ellapseDays);
         setSector(occupancyCertificate.getParent().getSector());
         setPlotNumber(occupancyCertificate.getParent().getPlotNumber());
+        setFileNumber(occupancyCertificate.getParent().getFileNumber());
         setBPAApplicationType(occupancyCertificate.getParent().getApplicationType().getDescription());
 	}
 	 

@@ -48,6 +48,8 @@
 
 package org.egov.infra.config.core;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -58,7 +60,10 @@ import static org.apache.commons.lang3.StringUtils.EMPTY;
 @Component
 public class EnvironmentSettings {
 
+    private static final Logger LOG = LoggerFactory.getLogger(EnvironmentSettings.class);
     private static final String DEV_MODE = "dev.mode";
+    private static final String FIXED_OTP_ENABLED = "otp.fixed.enabled";
+    private static final String FIXED_OTP_VALUE = "otp.fixed.value";
     private static final String MAIL_ENABLED = "mail.enabled";
     private static final String SMS_ENABLED = "sms.enabled";
     private static final String USER_PASWRD_EXPIRY_DAYS = "user.pwd.expiry.days";
@@ -79,6 +84,30 @@ public class EnvironmentSettings {
 
     public boolean devMode() {
         return this.environment.getProperty(DEV_MODE, Boolean.class);
+    }
+
+    /**
+     * Fixed OTP is a DEV-only convenience. It is active only when otp.fixed.enabled is exactly "true" AND
+     * dev.mode is exactly "true"; anything missing, invalid or inconsistent leaves it off (fail closed).
+     */
+    public boolean fixedOtpActive() {
+        final String enabled = this.environment.getProperty(FIXED_OTP_ENABLED, EMPTY).trim();
+        if (!"true".equalsIgnoreCase(enabled))
+            return false;
+        if (!"true".equalsIgnoreCase(this.environment.getProperty(DEV_MODE, EMPTY).trim())) {
+            LOG.error("{} is true but {} is not true; fixed OTP stays DISABLED", FIXED_OTP_ENABLED, DEV_MODE);
+            return false;
+        }
+        final String value = fixedOtpValue();
+        if (value.isEmpty()) {
+            LOG.error("{} is blank; fixed OTP stays DISABLED", FIXED_OTP_VALUE);
+            return false;
+        }
+        return true;
+    }
+
+    public String fixedOtpValue() {
+        return this.environment.getProperty(FIXED_OTP_VALUE, EMPTY).trim();
     }
 
     public boolean emailEnabled() {

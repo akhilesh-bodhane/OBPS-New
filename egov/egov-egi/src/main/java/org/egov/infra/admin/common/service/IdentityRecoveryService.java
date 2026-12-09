@@ -54,6 +54,7 @@ import org.egov.infra.admin.master.entity.User;
 import org.egov.infra.admin.master.service.UserService;
 import org.egov.infra.config.core.EnvironmentSettings;
 import org.egov.infra.notification.service.NotificationService;
+import org.egov.infra.security.token.service.OtpThrottleService;
 import org.joda.time.DateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.session.SessionInformation;
@@ -69,7 +70,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.egov.infra.notification.entity.NotificationPriority.HIGH;
-import static org.egov.infra.utils.StringUtils.uniqueString;
+import static org.apache.commons.lang3.RandomStringUtils.randomNumeric;
 
 @Service
 @Transactional(readOnly = true)
@@ -94,6 +95,11 @@ public class IdentityRecoveryService {
     @Autowired
     private SessionRegistry sessionRegistry;
 
+    @Autowired
+    private OtpThrottleService otpThrottleService;
+
+    private static final String PWD_RECOVERY_THROTTLE_PREFIX = "pwd-recovery:";
+
     public Optional<IdentityRecovery> getByToken(String token) {
         return Optional.ofNullable(identityRecoveryRepository.findByToken(token));
     }
@@ -101,7 +107,18 @@ public class IdentityRecoveryService {
     @Transactional
     public IdentityRecovery generate(User user, Date timeToExpire, boolean byOTP) {
         IdentityRecovery identityRecovery = new IdentityRecovery();
-        identityRecovery.setToken(byOTP ? uniqueString(5).toUpperCase() : UUID.randomUUID().toString());
+        // DEV only (see EnvironmentSettings.fixedOtpActive): fixed OTP, same store, expiry and verification
+        identityRecovery.setToken(byOTP
+                ? (environmentSettings.fixedOtpActive() ? environmentSettings.fixedOtpValue() : randomNumeric(6))
+                : UUID.randomUUID().toString());
+        if (byOTP && environmentSettings.fixedOtpActive()) {
+            // a fixed token must stay unique for findByToken
+            IdentityRecovery previous = identityRecoveryRepository.findByToken(identityRecovery.getToken());
+            if (previous != null) {
+                identityRecoveryRepository.delete(previous);
+                identityRecoveryRepository.flush();
+            }
+        }
         identityRecovery.setUser(user);
         identityRecovery.setExpiry(timeToExpire);
         return identityRecoveryRepository.save(identityRecovery);
@@ -109,14 +126,24 @@ public class IdentityRecoveryService {
 
     @Transactional
     public boolean generateAndSendUserPasswordRecovery(String identity, String urlToSent, boolean byOTP) {
-    	System.out.println("Password recovery method OTP");
         Optional<User> user = userService.checkUserWithIdentity(identity);
-        String templateId = "1007607864214422493"; 
+        String templateId = "1007607864214422493";
         if (user.isPresent()) {
+            final boolean fixedOtp = byOTP && environmentSettings.fixedOtpActive();
+            final String throttleKey = PWD_RECOVERY_THROTTLE_PREFIX + user.get().getId();
+            if (byOTP && !fixedOtp && !otpThrottleService.tryAcquireSend(throttleKey))
+                return false;
             IdentityRecovery identityRecovery = generate(user.get(), new DateTime().plusMinutes(5).toDate(), byOTP);
-            if (byOTP) {
+            if (fixedOtp) {
+                // DEV only: fixed OTP, nothing is sent
+            } else if (byOTP) {
                 String message = "Your OTP for recovering password is " + identityRecovery.getToken()+ ". Chandigarh Smart City Ltd.";
-                notificationService.sendSMS(user.get().getMobileNumber(), message, HIGH, templateId);
+                if (!notificationService.sendSMSNow(user.get().getMobileNumber(), message, HIGH, templateId)) {
+                    // the user must not be told that an OTP is on its way when it is not
+                    identityRecoveryRepository.delete(identityRecovery);
+                    otpThrottleService.releaseSend(throttleKey);
+                    return false;
+                }
                 notificationService.sendEmail(user.get().getEmailId(), "Password Reset", message);
             } else {
                 notificationService.sendEmail(identityRecovery.getUser(), "Password Recovery",

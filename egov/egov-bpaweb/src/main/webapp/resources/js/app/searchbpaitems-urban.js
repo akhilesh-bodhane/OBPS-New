@@ -93,6 +93,7 @@ function callAjaxSearch() {
 					"applicationTypeId": $("#applicationTypeId").val(),
 					"currentOwnerDesg": $("#currentOwnerDesg").val(),
 					"applicantName": $("#applicantName").val(),
+					"currentOwner": $("#currentOwner").val(),
 					"applicationNumber": $("#applicationNumber").val(),
 					"fromDate": $("#fromDate").val(),
 					"toDate": $("#toDate").val(),

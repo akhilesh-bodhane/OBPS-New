@@ -239,8 +239,6 @@
 		<slf4j-version>1.7.36</slf4j-version>
 		<!-- log4j2 api/core are pulled transitively (struts2, elasticsearch) at mismatched versions; pin them together -->
 		<log4j2-version>2.26.1</log4j2-version>
-		<!-- reload4j: drop-in, security-patched fork of log4j 1.2 (same org.apache.log4j API) -->
-		<reload4j-version>1.2.26</reload4j-version>
 		<google-guava-version>33.7.2-jre</google-guava-version>
 		<google.zxing.version>3.5.4</google.zxing.version>
 		<recaptcha.version>0.0.8</recaptcha.version>
@@ -1018,10 +1016,13 @@
 				<artifactId>log4j-core</artifactId>
 				<version>${log4j2-version}</version>
 			</dependency>
+			<!-- provided: WildFly's org.slf4j module (exported in egov-ear jboss-deployment-structure.xml) routes
+			     slf4j to the server log. A bundled slf4j-api has no binding there and silently drops every log call. -->
 			<dependency>
 				<groupId>org.slf4j</groupId>
 				<artifactId>slf4j-api</artifactId>
 				<version>${slf4j-version}</version>
+				<scope>provided</scope>
 			</dependency>
 			<dependency>
 				<groupId>org.slf4j</groupId>
@@ -1034,10 +1035,12 @@
 				<artifactId>jcl-over-slf4j</artifactId>
 				<version>${slf4j-version}</version>
 			</dependency>
+			<!-- log4j 1.x API (org.apache.log4j.Logger) bridged to slf4j, so it reaches the server log. WildFly 36 has
+			     no log4j 1 module, and an unconfigured reload4j ("No appenders could be found") drops everything. -->
 			<dependency>
-				<groupId>ch.qos.reload4j</groupId>
-				<artifactId>reload4j</artifactId>
-				<version>${reload4j-version}</version>
+				<groupId>org.slf4j</groupId>
+				<artifactId>log4j-over-slf4j</artifactId>
+				<version>${slf4j-version}</version>
 			</dependency>
 			<!-- LOGGING END -->
 
@@ -1432,8 +1435,8 @@
 			<artifactId>slf4j-nop</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>ch.qos.reload4j</groupId>
-			<artifactId>reload4j</artifactId>
+			<groupId>org.slf4j</groupId>
+			<artifactId>log4j-over-slf4j</artifactId>
 		</dependency>
 		<!-- LOGGING END -->
 
@@ -1458,6 +1461,28 @@
 
 	<build>
 		<plugins>
+			<plugin>
+				<!-- Fail fast with a clear message when Maven runs on JDK 8 (egov-jakarta-libs' Eclipse Transformer and release 17 need JDK 17+) -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>3.5.0</version>
+				<executions>
+					<execution>
+						<id>require-jdk17</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireJavaVersion>
+									<version>[17,)</version>
+									<message>Build needs JDK 17+, but Maven is running on ${java.version} (${java.home}). Set JAVA_HOME to a JDK 17, e.g. set JAVA_HOME=C:\Program Files\Java\jdk-17.0.12</message>
+								</requireJavaVersion>
+							</rules>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-dependency-plugin</artifactId>

@@ -95,8 +95,12 @@ public class UniqueCheckValidator implements ConstraintValidator<Unique, Object>
     }
 
     private boolean checkUnique(final Object arg0, final Number id, final String fieldName) throws IllegalAccessException {
-        final Criteria criteria = Criteria.create(entityManager.unwrap(Session.class), unique.isSuperclass() ? arg0.getClass().getSuperclass() : arg0.getClass()).setReadOnly(true);
         final Object fieldValue = FieldUtils.readField(arg0, fieldName, true);
+        // A missing optional value (e.g. pan, aadhaarNumber) cannot collide with anything. Restrictions.eq(null) is
+        // rendered as "is null" by the criteria wrapper, which would match every row that also has no value.
+        if (fieldValue == null)
+            return true;
+        final Criteria criteria = Criteria.create(entityManager.unwrap(Session.class), unique.isSuperclass() ? arg0.getClass().getSuperclass() : arg0.getClass()).setReadOnly(true);
         if (fieldValue instanceof String)
             criteria.add(Restrictions.eq(fieldName, fieldValue).ignoreCase());
         else

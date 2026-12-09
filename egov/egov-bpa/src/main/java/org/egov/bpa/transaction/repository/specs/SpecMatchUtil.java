@@ -48,9 +48,17 @@
 
 package org.egov.bpa.transaction.repository.specs;
 
+import java.util.Date;
+
+import org.egov.eis.entity.Assignment;
+
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 public final class SpecMatchUtil {
 
@@ -71,5 +79,22 @@ public final class SpecMatchUtil {
                 .replace("%", "\\%")
                 .replace("_", "\\_");
         return builder.like(builder.lower((Expression<String>) column), "%" + escaped + "%", ESCAPE);
+    }
+
+    /**
+     * Matches records whose workflow state is currently with an employee whose name contains the value. The employee
+     * is the one assigned to the owner position on the state's last modified date, as shown in the result list.
+     */
+    public static Predicate currentOwnerContains(final CriteriaBuilder builder, final CriteriaQuery<?> query,
+            final Path<?> state, final String value) {
+        final Subquery<Long> subquery = query.subquery(Long.class);
+        final Root<Assignment> assignment = subquery.from(Assignment.class);
+        final Expression<Date> stateDate = builder.function("date", Date.class, state.get("lastModifiedDate"));
+        subquery.select(assignment.<Long> get("id")).where(
+                builder.equal(assignment.get("position").get("id"), state.get("ownerPosition").get("id")),
+                builder.lessThanOrEqualTo(assignment.<Date> get("fromDate"), stateDate),
+                builder.greaterThanOrEqualTo(assignment.<Date> get("toDate"), stateDate),
+                contains(builder, assignment.get("employee").get("name"), value));
+        return builder.exists(subquery);
     }
 }

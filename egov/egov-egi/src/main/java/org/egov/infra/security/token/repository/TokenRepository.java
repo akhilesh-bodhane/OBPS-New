@@ -56,4 +56,6 @@ import org.springframework.stereotype.Repository;
 public interface TokenRepository extends JpaRepository<Token, Long> {
 
     Token findByTokenNumberAndTokenIdentityAndService(String tokenNumber, String tokenIdentity, String service);
+
+    void deleteByTokenIdentityAndService(String tokenIdentity, String service);
 }

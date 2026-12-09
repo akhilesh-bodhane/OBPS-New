@@ -39,6 +39,7 @@ public class SearchOCPendingTaskAdaptor implements DataTableJsonAdapter<SearchPe
             baseRegisterJson.addProperty("bpaApplicationType", baseForm.getBPAApplicationType());
             baseRegisterJson.addProperty("plotNumber", baseForm.getPlotNumber());
             baseRegisterJson.addProperty("sector", baseForm.getSector());
+            baseRegisterJson.addProperty("fileNumber", baseForm.getFileNumber());
 
             baseRegisterResultData.add(baseRegisterJson);
         });

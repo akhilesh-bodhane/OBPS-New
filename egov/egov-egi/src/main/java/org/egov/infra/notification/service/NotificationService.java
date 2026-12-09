@@ -51,6 +51,9 @@ package org.egov.infra.notification.service;
 import org.egov.infra.admin.common.service.MessageTemplateService;
 import org.egov.infra.admin.master.entity.User;
 import org.egov.infra.notification.entity.NotificationPriority;
+import org.egov.infra.utils.MaskUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,6 +80,8 @@ import static org.egov.infra.notification.entity.NotificationPriority.MEDIUM;
 @Service
 public class NotificationService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(NotificationService.class);
+
     @Autowired
     private JmsTemplate jmsTemplate;
 
@@ -96,6 +101,24 @@ public class NotificationService {
 
     @Value("${sms.enabled}")
     private boolean smsEnabled;
+
+    @Autowired
+    private SMSService smsService;
+
+    /**
+     * Sends an SMS in the calling thread (bypassing the JMS queue) and reports whether the provider accepted it.
+     * Used for OTPs, where the caller must know about a failure. Returns false when SMS is disabled.
+     */
+    public boolean sendSMSNow(String mobileNo, String message, NotificationPriority priority, String templateId) {
+        if (!smsEnabled || !isNoneBlank(mobileNo, message))
+            return false;
+        try {
+            return smsService.sendSMS(mobileNo, message, priority, templateId);
+        } catch (RuntimeException e) {
+            LOGGER.error("Error occurred while sending SMS to mobile {}", MaskUtils.maskMobile(mobileNo), e);
+            return false;
+        }
+    }
 
     public void sendEmail(User user, String subject, String templateName,
                           Object... messageValues) {
@@ -139,8 +162,8 @@ public class NotificationService {
     }
 
     public void sendSMS(String mobileNo, String message, NotificationPriority priority,String templateId) {
-    	System.out.println("f");
-    	System.out.println("Mobile No. : " + mobileNo + " Message : " + message + " Template Id : " + templateId);
+        if (LOGGER.isDebugEnabled())
+            LOGGER.debug("Queueing SMS for mobile {} template {}", MaskUtils.maskMobile(mobileNo), templateId);
         if (smsEnabled && isNoneBlank(mobileNo, message))
         	jmsTemplate.send(smsQueue, session -> {
                 MapMessage mapMessage = session.createMapMessage();

@@ -48,6 +48,7 @@
 
 package org.egov.bpa.transaction.repository.specs;
 
+import org.apache.commons.lang.StringUtils;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_APPROVED;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_CANCELLED;
 import static org.egov.bpa.utils.BpaConstants.APPLICATION_STATUS_INIT_REVOKE;
@@ -65,6 +66,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -115,7 +117,7 @@ public final class SearchBpaApplnFormSpec {
     public static Specification<BpaApplication> searchSpecificationForPendingItems(final SearchPendingItemsForm requestForm) {
         return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForPendingItems(requestForm, root, builder, predicates);
+            commonSpecForPendingItems(requestForm, query, root, builder, predicates);
             query.distinct(true);
             return builder.and(predicates.toArray(new Predicate[0]));
         };
@@ -124,7 +126,7 @@ public final class SearchBpaApplnFormSpec {
     public static Specification<BpaApplication> searchSpecificationForPendingItemsUrban(SearchPendingItemsForm requestForm) {
     	 return (root, query, builder) -> {
              final List<Predicate> predicates = new ArrayList<>();
-             commonSpecForPendingItems(requestForm, root, builder, predicates);
+             commonSpecForPendingItems(requestForm, query, root, builder, predicates);
              query.distinct(true);
              if(requestForm.getApplicationTypeId()==null) {
             	 predicates.add(builder.notEqual(root.get("applicationType").get(ID), RURAL_APPLICATION_ID));
@@ -141,7 +143,7 @@ public final class SearchBpaApplnFormSpec {
     public static Specification<BpaApplication> searchSpecificationForPendingItemsRural(SearchPendingItemsForm requestForm) {
    	 return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForPendingItems(requestForm, root, builder, predicates);
+            commonSpecForPendingItems(requestForm, query, root, builder, predicates);
             query.distinct(true);
             if(requestForm.getApplicationTypeId()==null) {
            	 predicates.add(builder.equal(root.get("applicationType").get(ID), RURAL_APPLICATION_ID));
@@ -157,7 +159,7 @@ public final class SearchBpaApplnFormSpec {
     public static Specification<BpaApplication> searchSpecificationForBPAItemsUrban(SearchPendingItemsForm requestForm) {
    	 return (root, query, builder) -> {
             final List<Predicate> predicates = new ArrayList<>();
-            commonSpecForPendingItems(requestForm, root, builder, predicates);
+            commonSpecForPendingItems(requestForm, query, root, builder, predicates);
             query.distinct(true);
             if(requestForm.getApplicationTypeId()==null) {
            	 predicates.add(builder.notEqual(root.get("applicationType").get(ID), RURAL_APPLICATION_ID));
@@ -170,7 +172,7 @@ public final class SearchBpaApplnFormSpec {
     public static Specification<BpaApplication> searchSpecificationForBPAItemsRural(SearchPendingItemsForm requestForm) {
       	 return (root, query, builder) -> {
                final List<Predicate> predicates = new ArrayList<>();
-               commonSpecForPendingItems(requestForm, root, builder, predicates);
+               commonSpecForPendingItems(requestForm, query, root, builder, predicates);
                query.distinct(true);
                if(requestForm.getApplicationTypeId()==null) {
               	 predicates.add(builder.equal(root.get("applicationType").get(ID), RURAL_APPLICATION_ID));
@@ -277,7 +279,7 @@ public final class SearchBpaApplnFormSpec {
             predicates.add(builder.equal(root.get("revocationNumber"), requestForm.getRevocationNumber()));
     }
     
-    private static void commonSpecForPendingItems(SearchPendingItemsForm requestForm, Root<BpaApplication> root, CriteriaBuilder builder, List<Predicate> predicates) {
+    private static void commonSpecForPendingItems(SearchPendingItemsForm requestForm, CriteriaQuery<?> query, Root<BpaApplication> root, CriteriaBuilder builder, List<Predicate> predicates) {
         if (requestForm.getApplicantName() != null)
             predicates.add(SpecMatchUtil.contains(builder, root.get("owner").get("name"), requestForm.getApplicantName()));
         if (requestForm.getApplicationNumber() != null)
@@ -300,6 +302,9 @@ public final class SearchBpaApplnFormSpec {
             predicates.add(SpecMatchUtil.contains(builder, root.get("sector"), requestForm.getSector()));
         if (requestForm.getStatusId() != null)
             predicates.add(builder.equal(root.get("status").get(ID), requestForm.getStatusId()));
+        if (StringUtils.isNotBlank(requestForm.getCurrentOwner()))
+            predicates.add(SpecMatchUtil.currentOwnerContains(builder, query, root.get("state"),
+                    requestForm.getCurrentOwner()));
         // An application without a workflow state is only listed when it is a previous plan. The services used to
         // drop the others in Java after paging, which left the total count higher than the rows actually shown.
         predicates.add(builder.or(builder.isNotNull(root.get("state")),

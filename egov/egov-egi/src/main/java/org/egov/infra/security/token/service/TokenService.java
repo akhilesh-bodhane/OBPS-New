@@ -96,4 +96,14 @@ public class TokenService {
             tokenRepository.delete(token);
         return token != null && token.isRedeemable();
     }
+
+    @Transactional
+    public void deleteToken(Token token) {
+        tokenRepository.delete(token);
+    }
+
+    @Transactional
+    public void deleteAll(String tokenIdentity, String service) {
+        tokenRepository.deleteByTokenIdentityAndService(tokenIdentity, service);
+    }
 }

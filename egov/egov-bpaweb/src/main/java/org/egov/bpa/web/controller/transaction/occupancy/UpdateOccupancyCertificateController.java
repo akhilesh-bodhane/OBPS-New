@@ -628,7 +628,7 @@ public class UpdateOccupancyCertificateController extends BpaGenericApplicationC
     public String updateOccupancyCertificateApplication(@Valid @ModelAttribute final OccupancyCertificate occupancyCertificate,
             final HttpServletRequest request, final Model model,
             final BindingResult errors, final RedirectAttributes redirectAttributes,
-            @RequestParam final BigDecimal amountRule) {
+            @RequestParam(required = false) final BigDecimal amountRule) {
         if (errors.hasErrors())
             return OCCUPANCY_CERTIFICATE_VIEW;
 
@@ -678,6 +678,12 @@ public class UpdateOccupancyCertificateController extends BpaGenericApplicationC
         			occupancyCertificate.getOccupancyCertificateType(), "NEW",
                     null);
         	pos= bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
+        			bpaUtils.getBoundaryForWorkflow(occupancyCertificate.getParent().getSiteDetail().get(0)).getId());
+        	approvalPosition = pos.getId();
+        } else if ("Revert to JE".equalsIgnoreCase(wfBean.getWorkFlowAction())) {
+        	WorkFlowMatrix wfMatrix = ocApplicationWorkflowService.getWfMatrix(occupancyCertificate.getStateType(), null, wfBean.getAmountRule(),
+        			wfBean.getAdditionalRule(), "Revert to JE", null);
+        	pos = bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
         			bpaUtils.getBoundaryForWorkflow(occupancyCertificate.getParent().getSiteDetail().get(0)).getId());
         	approvalPosition = pos.getId();
         } else if ("Revert to Building Assistant".equalsIgnoreCase(wfBean.getWorkFlowAction())) {

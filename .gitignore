@@ -13,3 +13,13 @@ MasterDataReader-Project/XlsxReader2/.project
 *.MF
 
 egov/egov-ear/.settings/org.eclipse.wst.common.component
+
+# Local docs and notes
+egov/docs/
+egov/oc-workflow-diagram.md
+egov/paytm-artifactory-access-issue.txt
+
+# graphify output, build logs, Redis dumps
+egov/graphify-out/
+*.log
+dump.rdb

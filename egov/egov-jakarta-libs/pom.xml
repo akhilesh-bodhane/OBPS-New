@@ -122,7 +122,7 @@
 			<groupId>org.slf4j</groupId>
 			<artifactId>slf4j-api</artifactId>
 			<version>1.7.6</version>
-			<scope>runtime</scope>
+			<scope>provided</scope>
 		</dependency>
 		<dependency>
 			<groupId>com.netflix.archaius</groupId>
@@ -235,6 +235,28 @@
 									<version>${tiles-request-version}</version>
 								</artifactItem>
 							</artifactItems>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<!-- No parent here, so the root pom's JDK check is repeated: the Eclipse Transformer below needs JDK 17+ -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-enforcer-plugin</artifactId>
+				<version>3.5.0</version>
+				<executions>
+					<execution>
+						<id>require-jdk17</id>
+						<goals>
+							<goal>enforce</goal>
+						</goals>
+						<configuration>
+							<rules>
+								<requireJavaVersion>
+									<version>[17,)</version>
+									<message>Build needs JDK 17+, but Maven is running on ${java.version} (${java.home}). Set JAVA_HOME to a JDK 17, e.g. set JAVA_HOME=C:\Program Files\Java\jdk-17.0.12</message>
+								</requireJavaVersion>
+							</rules>
 						</configuration>
 					</execution>
 				</executions>

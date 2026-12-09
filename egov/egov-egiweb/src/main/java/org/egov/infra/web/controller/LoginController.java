@@ -63,6 +63,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import org.egov.infra.security.token.service.OtpThrottleService;
+import org.egov.infra.security.util.RequestIdentityResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.List;
 
@@ -80,6 +83,11 @@ public class LoginController {
 
     @Autowired
     private ValidatorUtils validatorUtils;
+
+    @Autowired
+    private OtpThrottleService otpThrottleService;
+
+    private final RequestIdentityResolver requestIdentityResolver = new RequestIdentityResolver();
 
     @Value("${user.pwd.strength}")
     private String passwordStrength;
@@ -108,17 +116,33 @@ public class LoginController {
     }
 
     @GetMapping("password/reset")
-    public String viewPasswordReset(HttpSession session, Model model) {
+    public String viewPasswordReset(HttpSession session, Model model, HttpServletRequest request) {
         String token = (String) session.getAttribute(RESET_TOKEN_SESSION_ATTR);
-        model.addAttribute("valid", token != null && identityRecoveryService.tokenValid(token));
+        String throttleKey = resetThrottleKey(request);
+        boolean valid = false;
+        if (token != null && !otpThrottleService.isLocked(throttleKey)) {
+            valid = identityRecoveryService.tokenValid(token);
+            if (!valid) {
+                // a wrong or expired token is dropped so that every guess has to be submitted (and counted) again
+                session.removeAttribute(RESET_TOKEN_SESSION_ATTR);
+                otpThrottleService.recordFailure(throttleKey);
+            }
+        }
+        model.addAttribute("valid", valid);
         return "password/reset";
     }
 
     @PostMapping(value = "password/reset")
     public String validateAndSendNewPassword(HttpSession session, @RequestParam final String newPassword,
-                                             @RequestParam final String confirmPwd, final RedirectAttributes redirectAttrib) {
+                                             @RequestParam final String confirmPwd, final RedirectAttributes redirectAttrib,
+                                             HttpServletRequest request) {
         String token = (String) session.getAttribute(RESET_TOKEN_SESSION_ATTR);
         if (token == null) {
+            return "redirect:/login/password/reset";
+        }
+        String throttleKey = resetThrottleKey(request);
+        if (otpThrottleService.isLocked(throttleKey)) {
+            session.removeAttribute(RESET_TOKEN_SESSION_ATTR);
             return "redirect:/login/password/reset";
         }
 
@@ -133,8 +157,16 @@ public class LoginController {
         }
 
         session.removeAttribute(RESET_TOKEN_SESSION_ATTR);
-        redirectAttrib.addFlashAttribute("reset", identityRecoveryService.validateAndResetPassword(token, newPassword));
+        boolean reset = identityRecoveryService.validateAndResetPassword(token, newPassword);
+        if (!reset)
+            otpThrottleService.recordFailure(throttleKey);
+        redirectAttrib.addFlashAttribute("reset", reset);
         return "redirect:/login/secure";
+    }
+
+    // the recovery token is not tied to a user name, so attempts are counted per client address
+    private String resetThrottleKey(HttpServletRequest request) {
+        return "pwd-reset:" + requestIdentityResolver.resolveClientIp(request);
     }
 
     @PostMapping("requiredlocations")

@@ -232,7 +232,7 @@
 						<i class="fa fa-phone fa-1x"></i>
 					</div>
 					<div class="footer-info">
-						<a href="javascript:void(0);">0172-2787200</a>
+						<a href="javascript:void(0);">0172-5046640</a>
 					</div>
 				</div>
 

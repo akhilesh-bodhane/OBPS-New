@@ -53,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang.StringUtils;
+import org.egov.bpa.master.repository.StakeHolderRepository;
 import org.egov.bpa.transaction.entity.BpaApplication;
 import org.egov.bpa.transaction.entity.BpaAppointmentSchedule;
 import org.egov.bpa.transaction.entity.BpaNocApplicationHistory;
@@ -67,6 +68,8 @@ import org.egov.bpa.transaction.workflow.BpaWorkFlowService;
 import org.egov.eis.entity.Assignment;
 import org.egov.eis.service.PositionMasterService;
 import org.egov.infra.admin.master.entity.User;
+import org.egov.infra.security.utils.SecurityUtils;
+import org.egov.infra.persistence.entity.enums.UserType;
 import org.egov.infra.admin.master.service.UserService;
 import org.egov.infra.exception.ApplicationRuntimeException;
 import org.egov.infra.workflow.entity.State;
@@ -106,6 +109,10 @@ public class WorkflowHistoryService {
     @Autowired
     private UserService userService;
     @Autowired
+    private SecurityUtils securityUtils;
+    @Autowired
+    private StakeHolderRepository stakeHolderRepository;
+    @Autowired
     private WorkflowFileService workflowFileService;
     @Autowired
     PermitNocApplicationService permitNocApplicationService;
@@ -136,12 +143,47 @@ public class WorkflowHistoryService {
             
             workFlowHistory.put(ATTACHMENT, !isBlank(workflowState.getRefFileId())?workflowFileService.getFileStoreMappers(workflowState.getRefFileId()):new ArrayList<>());
 
+            hideDepartmentRemarksFromApplicant(workFlowHistory, workflowState.getLastModifiedBy(), false);
             historyTable.add(workFlowHistory);
         }
         historyTable.sort(Comparator.comparing(history -> String.valueOf(history.get(DATE))));
         return historyTable;
     }
     
+    /**
+     * The Architect (stakeholder) and citizen must not read comments or attachments entered by department users in the
+     * workflow history. Rows stay (date, status, stage); only the remark text and attachments are blanked. Comments
+     * written by the applicant side itself stay, and Letter To Party rows are left untouched.
+     */
+    private void hideDepartmentRemarksFromApplicant(HashMap<String, Object> historyMap, User author, boolean alwaysDepartment) {
+        if (!isApplicantSideViewer())
+            return;
+        if (!alwaysDepartment && author != null && (UserType.CITIZEN.equals(author.getType())
+                || UserType.BUSINESS.equals(author.getType())))
+            return;
+        if (isLetterToPartyRow(String.valueOf(historyMap.get(COMMENTS)), String.valueOf(historyMap.get(STATUS))))
+            return;
+        historyMap.put(COMMENTS, "");
+        historyMap.put(ATTACHMENT, new ArrayList<>());
+    }
+
+    private boolean isApplicantSideViewer() {
+        final User viewer = securityUtils.getCurrentUser();
+        if (viewer == null)
+            return false;
+        if (UserType.CITIZEN.equals(viewer.getType()))
+            return true;
+        // NOC department users are also BUSINESS type, so confirm the viewer is a registered stakeholder (Architect)
+        return UserType.BUSINESS.equals(viewer.getType()) && viewer.getId() != null
+                && stakeHolderRepository.existsById(viewer.getId());
+    }
+
+    private boolean isLetterToPartyRow(String comments, String status) {
+        final String c = comments == null ? "" : comments.trim().toLowerCase();
+        final String s = status == null ? "" : status.trim().toLowerCase();
+        return c.startsWith("letter to party") || c.startsWith("lp ") || s.startsWith("lp ") || s.contains("letter to party");
+    }
+
     private void buildEmployeeInformation(State<Position> state, List<StateHistory<Position>> stateHistories,
             HashMap<String, Object> workFlowHistory, boolean b, String value, Position ownerPosition2, Date lastModifiedDate,
             User ownerUser) {
@@ -183,6 +225,7 @@ public class WorkflowHistoryService {
 
             buildEmployeeInformation(workflowState, stateHistories, historyMap, stateHistory != null, stateHistory.getValue(),
                     stateHistory.getOwnerPosition(), stateHistory.getLastModifiedDate(), stateHistory.getOwnerUser());
+            hideDepartmentRemarksFromApplicant(historyMap, stateHistory.getLastModifiedBy(), false);
             historyTable.add(historyMap);
         }
     }
@@ -202,6 +245,8 @@ public class WorkflowHistoryService {
     			historyMap1.put(STATUS, bpaNocAppHist.getStatus().getCode());
     			historyMap1.put(DEPARTMENT, bpaNocAppHist.getNocType());
     			historyMap1.put(COMMENTS, StringUtils.isNotBlank(permitNoc.getBpaNocApplication().getComments())  ? permitNoc.getBpaNocApplication().getComments() : "");
+    			// NOC remarks are always written by the NOC department
+    			hideDepartmentRemarksFromApplicant(historyMap1, bpaNocAppHist.getLastModifiedBy(), true);
     			historyTable.add(historyMap1);
     		}
     	}
@@ -232,6 +277,7 @@ public class WorkflowHistoryService {
             buildEmployeeInformation(state, stateHistories, workFlowHistory, state != null, state.getValue(),
                     workflowState.getOwnerPosition(), workflowState.getLastModifiedDate(), workflowState.getOwnerUser());
 
+            hideDepartmentRemarksFromApplicant(workFlowHistory, workflowState.getLastModifiedBy(), false);
             historyTable.add(workFlowHistory);
         }
         historyTable.sort(Comparator.comparing(history -> String.valueOf(history.get(DATE))));
@@ -261,6 +307,7 @@ public class WorkflowHistoryService {
 
             workFlowHistory.put(ATTACHMENT, !isBlank(workflowState.getRefFileId())?workflowFileService.getFileStoreMappers(workflowState.getRefFileId()):new ArrayList<>());
             
+            hideDepartmentRemarksFromApplicant(workFlowHistory, workflowState.getLastModifiedBy(), false);
             historyTable.add(workFlowHistory);
         }
         historyTable.sort(Comparator.comparing(history -> String.valueOf(history.get(DATE))));
@@ -358,6 +405,7 @@ public class WorkflowHistoryService {
                 ownerPos = assignments.get(0).getPosition();
 
             setEmployeeDetailsByDate(createdBy, appointmentHistory, ownerPos, lastModifiedDate);
+            hideDepartmentRemarksFromApplicant(appointmentHistory, lastModifiedBy, false);
             historyTable.add(appointmentHistory);
         }
     }
@@ -454,6 +502,7 @@ public class WorkflowHistoryService {
             buildEmployeeInformation(state, stateHistories, workFlowHistory, state != null, state.getValue(),
                     workflowState.getOwnerPosition(), workflowState.getLastModifiedDate(), workflowState.getOwnerUser());
 
+            hideDepartmentRemarksFromApplicant(workFlowHistory, workflowState.getLastModifiedBy(), false);
             historyTable.add(workFlowHistory);
         }
         historyTable.sort(Comparator.comparing(history -> String.valueOf(history.get(DATE))));

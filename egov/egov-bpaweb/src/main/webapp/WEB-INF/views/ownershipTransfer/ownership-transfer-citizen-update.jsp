@@ -99,7 +99,7 @@
 						 value="${scheduleType}" />
 			<form:hidden path="" id="showPermitConditions" value="${showpermitconditions}" />
 			<form:hidden path="" id="onlinePaymentEnable" name="onlinePaymentEnable" value="${onlinePaymentEnable}" />
-			<input type="hidden" id="approveComments" value="${ownershipTransfer.state.comments}" />
+			<input type="hidden" id="approveComments" value="" />
 			<ul class="nav nav-tabs" id="settingstab">
 				<li class="active"><a data-toggle="tab" href="#applicant-info"
 									  data-tabidx=0><spring:message code='lbl.appln.details' /></a></li>

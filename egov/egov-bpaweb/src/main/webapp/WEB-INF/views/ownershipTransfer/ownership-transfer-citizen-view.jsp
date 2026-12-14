@@ -101,7 +101,7 @@
 			<form:hidden path="" id="showPermitConditions"
 				value="${showpermitconditions}" />
 			<input type="hidden" id="approveComments"
-				value="${ownershipTransfer.state.comments}" />
+				value="" />
 			<ul class="nav nav-tabs" id="settingstab">
 				<li class="active"><a data-toggle="tab" href="#applicant-info"
 					data-tabidx=0><spring:message code='lbl.appln.details' /></a></li>

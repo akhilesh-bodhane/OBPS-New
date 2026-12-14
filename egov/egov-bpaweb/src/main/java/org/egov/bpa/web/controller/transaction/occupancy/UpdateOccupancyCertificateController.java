@@ -680,12 +680,6 @@ public class UpdateOccupancyCertificateController extends BpaGenericApplicationC
         	pos= bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
         			bpaUtils.getBoundaryForWorkflow(occupancyCertificate.getParent().getSiteDetail().get(0)).getId());
         	approvalPosition = pos.getId();
-        } else if ("Revert to JE".equalsIgnoreCase(wfBean.getWorkFlowAction())) {
-        	WorkFlowMatrix wfMatrix = ocApplicationWorkflowService.getWfMatrix(occupancyCertificate.getStateType(), null, wfBean.getAmountRule(),
-        			wfBean.getAdditionalRule(), "Revert to JE", null);
-        	pos = bpaUtils.getUserPositionByZone(wfMatrix.getNextDesignation(),
-        			bpaUtils.getBoundaryForWorkflow(occupancyCertificate.getParent().getSiteDetail().get(0)).getId());
-        	approvalPosition = pos.getId();
         } else if ("Revert to Building Assistant".equalsIgnoreCase(wfBean.getWorkFlowAction())) {
         	WorkFlowMatrix wfMatrix = ocApplicationWorkflowService.getWfMatrix(occupancyCertificate.getStateType(), null, wfBean.getAmountRule(),
        			 wfBean.getAdditionalRule(), "Revert to Building Assistant",
